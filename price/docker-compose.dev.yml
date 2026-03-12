@@ -1,0 +1,73 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: price-app-dev
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/price
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=13698580542dlt
+      - SPRING_REDIS_HOST=redis
+      - SPRING_REDIS_PORT=6379
+      - SPRING_DEVTOOLS_RESTART_ENABLED=true
+      - TZ=Asia/Shanghai
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - price-network
+    volumes:
+      - ./src:/app/src:ro  # 只读挂载源码用于热重载
+      - ./src/main/resources/static:/app/src/main/resources/static:ro  # 前端静态文件
+    restart: unless-stopped
+
+  postgres:
+    image: 'postgres:16-alpine'
+    container_name: price-postgres-dev
+    environment:
+      - 'POSTGRES_DB=price'
+      - 'POSTGRES_PASSWORD=13698580542dlt'
+      - 'POSTGRES_USER=postgres'
+      - 'TZ=Asia/Shanghai'
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data-dev:/var/lib/postgresql/data
+    networks:
+      - price-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: 'redis:7-alpine'
+    container_name: price-redis-dev
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data-dev:/data
+    networks:
+      - price-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  price-network:
+    driver: bridge
+
+volumes:
+  postgres-data-dev:
+  redis-data-dev:

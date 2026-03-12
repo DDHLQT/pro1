@@ -1,0 +1,45 @@
+{
+  "$schema": "https://charm.land/crush.json",
+  "lsp": {
+    "java": {
+      "command": "/home/dhq/.local/bin/jdtls", 
+      "args": [],
+      "env": {
+        "JAVA_HOME": "/usr/lib/jvm/java-21-openjdk-amd64"
+      }
+    },
+    "typescript": {
+      "command": "typescript-language-server",
+      "args": ["--stdio"]
+    }
+  },
+  "mcp": {
+    "filesystem": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/home/dhq/pro1"],
+      "timeout": 120
+    },
+    "github": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "$(echo $GITHUB_TOKEN)"
+      },
+      "timeout": 120
+    },
+    "postgres": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-postgres", "postgresql://postgres:13698580542dlt@localhost:5432/prive"],
+      "timeout": 120
+    },
+    "puppeteer": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-puppeteer"],
+      "timeout": 120
+    }
+  }
+}
