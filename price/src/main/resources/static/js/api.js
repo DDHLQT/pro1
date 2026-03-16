@@ -166,7 +166,7 @@ class ApiService {
         return Array.from({ length: 6 }, (_, i) => ({
             id: `news_${i}`,
             title: titles[i % titles.length],
-            imageUrl: `background-color: hsl(${i * 60}, 70%, 80%);`,
+            imageUrl: `hsl(${i * 60}, 70%, 80%)`,
             summary: '这里是新闻摘要，详细介绍价格走势和市场分析...',
             publishTime: new Date(Date.now() - i * 86400000).toISOString(),
             link: `/news/${i}`

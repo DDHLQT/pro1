@@ -256,7 +256,7 @@ public class MarketController {
             NewsDTO news = new NewsDTO();
             news.setId((long) i);
             news.setTitle(titles[i]);
-            news.setImageUrl("background-color: hsl(" + (i * 60) + ", 70%, 80%);");
+            news.setImageUrl("hsl(" + (i * 60) + ", 70%, 80%)");
             news.setSummary("这里是新闻摘要，详细介绍价格走势和市场分析...");
             news.setPublishTime(LocalDateTime.now().minusDays(i).toString());
             news.setLink("/news/" + i);

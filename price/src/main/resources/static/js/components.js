@@ -1,5 +1,154 @@
 // Vue 组件定义
-const { createApp, ref, computed, onMounted, watch } = Vue;
+const { ref, computed, onMounted, onUnmounted, watch } = Vue;
+
+// 筛选和排序组件
+const FilterSortBar = {
+    template: `
+        <div class="filter-sort-bar">
+            <div class="filter-section">
+                <span class="label">产地：</span>
+                <div class="filter-dropdown" @click="toggleOriginDropdown">
+                    <span>{{ selectedOrigin || '全部' }}</span>
+                    <i class="arrow">▼</i>
+                    <div class="dropdown-menu" v-if="showOriginDropdown">
+                        <div 
+                            class="dropdown-item" 
+                            :class="{active: selectedOrigin === ''}"
+                            @click.stop="selectOrigin('')">
+                            全部
+                        </div>
+                        <div 
+                            v-for="origin in origins" 
+                            :key="origin"
+                            class="dropdown-item"
+                            :class="{active: selectedOrigin === origin}"
+                            @click.stop="selectOrigin(origin)">
+                            {{ origin }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="sort-section">
+                <span class="label">排序：</span>
+                <div class="sort-buttons">
+                    <button 
+                        v-for="item in sortOptions" 
+                        :key="item.value"
+                        :class="{active: sortBy === item.value}"
+                        @click="handleSort(item.value)">
+                        {{ item.label }}
+                        <i v-if="sortBy === item.value" class="sort-icon">{{ sortOrder === 'asc' ? '↑' : '↓' }}</i>
+                    </button>
+                </div>
+            </div>
+            <div class="reset-btn" @click="resetFilters">重置</div>
+        </div>
+    `,
+    props: {
+        priceList: {
+            type: Array,
+            default: () => []
+        }
+    },
+    emits: ['filter', 'sort'],
+    setup(props, { emit }) {
+        const selectedOrigin = ref('');
+        const showOriginDropdown = ref(false);
+        const sortBy = ref('time');
+        const sortOrder = ref('desc');
+        const sortOptions = [
+            { label: '时间', value: 'time' },
+            { label: '价格', value: 'price' },
+            { label: '涨跌幅', value: 'trendValue' }
+        ];
+        const origins = ref(['山东烟台', '江西赣州', '海南', '新疆', '云南', '广西', '四川', '陕西', '湖南', '湖北']);
+
+        const toggleOriginDropdown = () => {
+            showOriginDropdown.value = !showOriginDropdown.value;
+        };
+
+        const selectOrigin = (origin) => {
+            selectedOrigin.value = origin;
+            showOriginDropdown.value = false;
+            emit('filter', { origin });
+        };
+
+        const handleSort = (field) => {
+            if (sortBy.value === field) {
+                sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortBy.value = field;
+                sortOrder.value = 'desc';
+            }
+            emit('sort', { field, order: sortOrder.value });
+        };
+
+        const resetFilters = () => {
+            selectedOrigin.value = '';
+            sortBy.value = 'time';
+            sortOrder.value = 'desc';
+            emit('filter', { origin: '' });
+            emit('sort', { field: 'time', order: 'desc' });
+        };
+
+        return {
+            selectedOrigin,
+            showOriginDropdown,
+            sortBy,
+            sortOrder,
+            sortOptions,
+            origins,
+            toggleOriginDropdown,
+            selectOrigin,
+            handleSort,
+            resetFilters
+        };
+    }
+};
+
+// 骨架屏组件
+const SkeletonLoader = {
+    template: `
+        <div class="skeleton-item" :style="{ height }">
+            <div class="skeleton-animation"></div>
+        </div>
+    `,
+    props: {
+        height: {
+            type: String,
+            default: '42px'
+        }
+    }
+};
+
+// 搜索历史管理（本地存储）
+const searchHistory = {
+    key: 'price_search_history',
+    maxCount: 8,
+
+    get() {
+        try {
+            const history = localStorage.getItem(this.key);
+            return history ? JSON.parse(history) : [];
+        } catch {
+            return [];
+        }
+    },
+
+    add(keyword) {
+        if (!keyword || !keyword.trim()) return;
+        const history = this.get().filter(k => k !== keyword);
+        history.unshift(keyword);
+        const newHistory = history.slice(0, this.maxCount);
+        localStorage.setItem(this.key, JSON.stringify(newHistory));
+        return newHistory;
+    },
+
+    clear() {
+        localStorage.removeItem(this.key);
+        return [];
+    }
+};
 
 // 搜索框组件
 const SearchBar = {
@@ -21,8 +170,54 @@ const SearchBar = {
                     v-model="searchKeyword"
                     :placeholder="currentType.placeholder"
                     @keyup.enter="handleSearch"
-                    @input="handleInput">
+                    @input="handleInput"
+                    @focus="showSuggestions = true"
+                    @blur="hideSuggestions">
                 <button class="search-btn" @click="handleSearch">搜索</button>
+                <button 
+                    class="clear-btn" 
+                    v-if="searchKeyword" 
+                    @click="clearKeyword"
+                    title="清空">
+                    ×
+                </button>
+            </div>
+            <div class="search-suggestions" v-if="showSuggestions && (suggestions.length > 0 || searchHistory.length > 0)">
+                <div class="suggestion-section" v-if="suggestions.length > 0">
+                    <div class="suggestion-title">搜索建议</div>
+                    <div 
+                        class="suggestion-item" 
+                        v-for="item in suggestions" 
+                        :key="item"
+                        @click="selectSuggestion(item)">
+                        <i class="suggestion-icon">🔍</i>
+                        <span>{{ item }}</span>
+                    </div>
+                </div>
+                <div class="suggestion-section" v-if="searchHistory.length > 0">
+                    <div class="suggestion-title">
+                        <span>搜索历史</span>
+                        <span class="clear-history" @click.stop="clearHistory">清空</span>
+                    </div>
+                    <div 
+                        class="suggestion-item history" 
+                        v-for="item in searchHistory" 
+                        :key="item"
+                        @click="selectSuggestion(item)">
+                        <i class="suggestion-icon">🕐</i>
+                        <span>{{ item }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="hot-cate-list" v-if="hotCategories && hotCategories.length > 0">
+                <span class="hot-label">热门：</span>
+                <span 
+                    class="cate-items" 
+                    v-for="item in hotCategories" 
+                    :key="item"
+                    @click="searchHotCategory(item)">
+                    {{ item }}
+                </span>
             </div>
         </div>
     `,
@@ -46,6 +241,9 @@ const SearchBar = {
         const currentType = ref(props.searchTypes[0]);
         const searchKeyword = ref('');
         const showTypeDropdown = ref(false);
+        const showSuggestions = ref(false);
+        const suggestions = ref([]);
+        const searchHistory = ref([]);
         let searchTimer = null;
 
         const toggleTypeDropdown = () => {
@@ -55,35 +253,89 @@ const SearchBar = {
         const selectType = (type) => {
             currentType.value = type;
             showTypeDropdown.value = false;
+            showSuggestions.value = false;
         };
 
         const handleSearch = () => {
             if (searchKeyword.value.trim()) {
+                searchHistory.value = searchHistory.add(searchKeyword.value.trim());
                 emit('search', {
                     keyword: searchKeyword.value,
                     type: currentType.value.value
                 });
+                showSuggestions.value = false;
             }
         };
 
         const handleInput = () => {
-            // 防抖处理
             if (searchTimer) {
                 clearTimeout(searchTimer);
             }
             searchTimer = setTimeout(() => {
-                // 可以在这里实现搜索建议
+                if (searchKeyword.value.trim()) {
+                    generateSuggestions(searchKeyword.value);
+                    showSuggestions.value = true;
+                } else {
+                    showSuggestions.value = false;
+                }
             }, 300);
+        };
+
+        const generateSuggestions = (keyword) => {
+            const products = ['红富士苹果', '脐橙', '橘子', '香蕉', '西瓜', '葡萄', '草莓', '樱桃', '梨', '桃子'];
+            const origins = ['山东烟台', '江西赣州', '海南', '新疆', '云南', '广西', '四川', '陕西', '湖南', '湖北'];
+            suggestions.value = [
+                ...products.filter(p => p.includes(keyword)).map(p => `${p} 产品`),
+                ...origins.filter(o => o.includes(keyword)).map(o => `${o} 产地`)
+            ].slice(0, 5);
+        };
+
+        const selectSuggestion = (item) => {
+            searchKeyword.value = item.replace(/ 产品| 产地/g, '');
+            handleSearch();
+        };
+
+        const hideSuggestions = () => {
+            setTimeout(() => {
+                showSuggestions.value = false;
+            }, 200);
+        };
+
+        const clearKeyword = () => {
+            searchKeyword.value = '';
+            showSuggestions.value = false;
+        };
+
+        const clearHistory = () => {
+            searchHistory.value = searchHistory.clear();
+        };
+
+        const searchHotCategory = (category) => {
+            searchKeyword.value = category;
+            handleSearch();
+        };
+
+        const loadSearchHistory = () => {
+            searchHistory.value = searchHistory.get();
         };
 
         return {
             currentType,
             searchKeyword,
             showTypeDropdown,
+            showSuggestions,
+            suggestions,
+            searchHistory,
             toggleTypeDropdown,
             selectType,
             handleSearch,
-            handleInput
+            handleInput,
+            selectSuggestion,
+            hideSuggestions,
+            clearKeyword,
+            clearHistory,
+            searchHotCategory,
+            loadSearchHistory
         };
     }
 };
@@ -281,6 +533,15 @@ const TrendModal = {
             <div class="modal">
                 <div class="modal-header">
                     <h3>{{ productData.product }} - 价格走势</h3>
+                    <div class="chart-type-switch">
+                        <button 
+                            v-for="type in chartTypes" 
+                            :key="type.value"
+                            :class="{active: chartType === type.value}"
+                            @click="switchChartType(type.value)">
+                            {{ type.label }}
+                        </button>
+                    </div>
                     <div class="modal-close" @click="close">×</div>
                 </div>
                 <div class="modal-body">
@@ -304,7 +565,14 @@ const TrendModal = {
     emits: ['close'],
     setup(props, { emit }) {
         const chartRef = ref(null);
+        const chartType = ref('line');
         let chart = null;
+
+        const chartTypes = [
+            { label: '折线图', value: 'line' },
+            { label: '柱状图', value: 'bar' },
+            { label: '面积图', value: 'area' }
+        ];
 
         const trendColorClass = computed(() => {
             if (!props.productData.trend) return 'keepcolor';
@@ -318,6 +586,11 @@ const TrendModal = {
 
         const initChart = () => {
             if (!chartRef.value) return;
+
+            if (chart) {
+                chart.dispose();
+                chart = null;
+            }
 
             chart = echarts.init(chartRef.value);
 
@@ -338,7 +611,7 @@ const TrendModal = {
                 prices.push(parseFloat(price.toFixed(2)));
             }
 
-            const option = {
+            const commonOption = {
                 title: {
                     text: '30天价格走势',
                     left: 'center',
@@ -364,7 +637,7 @@ const TrendModal = {
                 },
                 xAxis: {
                     type: 'category',
-                    boundaryGap: false,
+                    boundaryGap: chartType.value === 'bar',
                     data: dates,
                     axisLabel: {
                         fontSize: 11,
@@ -382,40 +655,102 @@ const TrendModal = {
                             color: '#f0f0f0'
                         }
                     }
-                },
-                series: [{
-                    name: '价格',
-                    type: 'line',
-                    smooth: true,
-                    symbol: 'circle',
-                    symbolSize: 6,
-                    data: prices,
-                    lineStyle: {
-                        color: '#39bf3e',
-                        width: 2
-                    },
-                    itemStyle: {
-                        color: '#39bf3e'
-                    },
-                    areaStyle: {
-                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                            { offset: 0, color: 'rgba(57, 191, 62, 0.3)' },
-                            { offset: 1, color: 'rgba(57, 191, 62, 0.05)' }
-                        ])
-                    }
-                }]
+                }
+            };
+
+            let seriesOption = {};
+
+            switch (chartType.value) {
+                case 'line':
+                    seriesOption = {
+                        name: '价格',
+                        type: 'line',
+                        smooth: true,
+                        symbol: 'circle',
+                        symbolSize: 6,
+                        data: prices,
+                        lineStyle: {
+                            color: '#39bf3e',
+                            width: 2
+                        },
+                        itemStyle: {
+                            color: '#39bf3e'
+                        },
+                        areaStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(57, 191, 62, 0.3)' },
+                                { offset: 1, color: 'rgba(57, 191, 62, 0.05)' }
+                            ])
+                        }
+                    };
+                    break;
+                case 'bar':
+                    seriesOption = {
+                        name: '价格',
+                        type: 'bar',
+                        data: prices,
+                        itemStyle: {
+                            color: '#39bf3e',
+                            borderRadius: [3, 3, 0, 0]
+                        },
+                        barWidth: '40%'
+                    };
+                    break;
+                case 'area':
+                    seriesOption = {
+                        name: '价格',
+                        type: 'line',
+                        smooth: true,
+                        symbol: 'none',
+                        data: prices,
+                        lineStyle: {
+                            color: '#39bf3e',
+                            width: 2
+                        },
+                        areaStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(57, 191, 62, 0.5)' },
+                                { offset: 1, color: 'rgba(57, 191, 62, 0.1)' }
+                            ])
+                        }
+                    };
+                    break;
+            }
+
+            const option = {
+                ...commonOption,
+                series: [seriesOption]
             };
 
             chart.setOption(option);
         };
 
+        const switchChartType = (type) => {
+            chartType.value = type;
+            if (chart) {
+                chart.dispose();
+                chart = null;
+                initChart();
+            }
+        };
+
         onMounted(() => {
             initChart();
-            window.addEventListener('resize', () => {
-                if (chart) {
-                    chart.resize();
-                }
-            });
+            window.addEventListener('resize', handleResize);
+        });
+
+        const handleResize = () => {
+            if (chart) {
+                chart.resize();
+            }
+        };
+
+        onUnmounted(() => {
+            if (chart) {
+                chart.dispose();
+                chart = null;
+            }
+            window.removeEventListener('resize', handleResize);
         });
 
         const close = () => {
@@ -428,8 +763,11 @@ const TrendModal = {
 
         return {
             chartRef,
+            chartType,
+            chartTypes,
             trendColorClass,
             formatPrice,
+            switchChartType,
             close
         };
     }

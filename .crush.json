@@ -8,8 +8,9 @@
         "JAVA_HOME": "/usr/lib/jvm/java-21-openjdk-amd64"
       }
     },
-    "typescript": {
-      "command": "typescript-language-server",
+  
+    "eslint": {
+      "command": "vscode-eslint-language-server",
       "args": ["--stdio"]
     }
   },

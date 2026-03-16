@@ -2,6 +2,7 @@ package com.example.price.entity;
 
 import javax.persistence.*;
 import lombok.*;
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -14,7 +15,8 @@ import java.time.LocalDate;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Price {
+public class Price implements Serializable {
+    private static final long serialVersionUID = 1L;
 
     /**
      * 主键ID

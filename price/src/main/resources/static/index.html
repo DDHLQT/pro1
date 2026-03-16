@@ -86,6 +86,13 @@
 
             <!-- 行情内容 -->
             <div class="market-content">
+                <!-- 筛选排序栏 -->
+                <filter-sort-bar
+                    :price-list="filteredPriceList"
+                    @filter="handleFilter"
+                    @sort="handleSort">
+                </filter-sort-bar>
+
                 <!-- 行情列表 -->
                 <div class="quotation-content">
                     <div class="quotation-content-title">
@@ -98,15 +105,27 @@
                     </div>
 
                     <div class="quotation-content-list">
-                        <div v-if="loading" class="loading">加载中...</div>
-                        <div v-else-if="priceList.length === 0" class="empty">暂无数据</div>
-                        <price-list-item
-                            v-for="(item, index) in priceList"
-                            :key="item.id"
-                            :data="item"
-                            :index="index"
-                            @show-trend="showTrendChart">
-                        </price-list-item>
+                        <!-- 骨架屏 -->
+                        <template v-if="useSkeleton" v-for="i in 8" :key="'skeleton-' + i">
+                            <skeleton-loader></skeleton-loader>
+                        </template>
+
+                        <!-- 加载状态 -->
+                        <div v-else-if="loading" class="loading">加载中...</div>
+                        
+                        <!-- 空状态 -->
+                        <div v-else-if="filteredPriceList.length === 0" class="empty">暂无数据</div>
+                        
+                        <!-- 数据列表 -->
+                        <template v-else>
+                            <price-list-item
+                                v-for="(item, index) in filteredPriceList"
+                                :key="item.id"
+                                :data="item"
+                                :index="index"
+                                @show-trend="showTrendChart">
+                            </price-list-item>
+                        </template>
                     </div>
                 </div>
 
@@ -125,7 +144,7 @@
                                 <ul class="none_text_ul1">
                                     <li v-for="news in consultationNews" :key="news.id">
                                         <div class="text_a">
-                                            <div class="news-image" :style="{backgroundImage: news.imageUrl}"></div>
+                                            <div class="news-image" :style="{backgroundColor: news.imageUrl}"></div>
                                             <div>
                                                 <a :href="news.link">{{ news.title }}</a>
                                             </div>
@@ -164,7 +183,7 @@
                 <pagination
                     :current="pagination.current"
                     :page-size="pagination.pageSize"
-                    :total="pagination.total"
+                    :total="priceList.length"
                     @change="handlePageChange">
                 </pagination>
             </div>
@@ -195,9 +214,9 @@
     </div>
 
     <!-- Vue 3 -->
-    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="/lib/vue.global.js"></script>
     <!-- ECharts -->
-    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="/lib/echarts.min.js"></script>
     <!-- API -->
     <script src="/js/api.js"></script>
     <!-- Components -->

@@ -1,23 +1,30 @@
 // 主应用入口
-const { createApp, ref, onMounted, computed } = Vue;
+const { createApp } = Vue;
 
 const app = createApp({
     components: {
         'search-bar': SearchBar,
         'price-list-item': PriceListItem,
         'pagination': Pagination,
-        'trend-modal': TrendModal
+        'trend-modal': TrendModal,
+        'filter-sort-bar': FilterSortBar,
+        'skeleton-loader': SkeletonLoader
     },
     setup() {
         // 状态管理
         const isLoggedIn = ref(false);
         const loading = ref(false);
+        const useSkeleton = ref(true);
         const priceList = ref([]);
+        const filteredPriceList = ref([]);
         const consultationNews = ref([]);
         const recommendItems = ref([]);
         const showTrendModal = ref(false);
         const currentProduct = ref({});
         const activeTab = ref('行情');
+        const filterOrigin = ref('');
+        const sortField = ref('time');
+        const sortOrder = ref('desc');
 
         // 导航标签
         const tabs = [
@@ -51,6 +58,7 @@ const app = createApp({
         // 获取行情列表
         const fetchPriceList = async (page = 1) => {
             loading.value = true;
+            useSkeleton.value = true;
             try {
                 const result = await api.getMarketPrices({
                     page,
@@ -61,11 +69,15 @@ const app = createApp({
                     priceList.value = result.data.list || [];
                     pagination.value.total = result.data.total || 0;
                     pagination.value.current = result.data.page || 1;
+                    applyFilters();
                 }
             } catch (error) {
                 console.error('获取行情列表失败:', error);
             } finally {
                 loading.value = false;
+                setTimeout(() => {
+                    useSkeleton.value = false;
+                }, 500);
             }
         };
 
@@ -99,7 +111,52 @@ const app = createApp({
             }
         };
 
-        // 分页变化
+        // 应用筛选和排序
+        const applyFilters = () => {
+            filteredPriceList.value = [...priceList.value];
+
+            // 产地筛选
+            if (filterOrigin.value) {
+                filteredPriceList.value = filteredPriceList.value.filter(
+                    item => item.origin === filterOrigin.value
+                );
+            }
+
+            // 排序
+            filteredPriceList.value.sort((a, b) => {
+                let aVal, bVal;
+
+                if (sortField.value === 'price') {
+                    aVal = a.price || 0;
+                    bVal = b.price || 0;
+                } else if (sortField.value === 'trendValue') {
+                    aVal = parseFloat(a.trendValue) || 0;
+                    bVal = parseFloat(b.trendValue) || 0;
+                } else {
+                    aVal = new Date(a.time || 0);
+                    bVal = new Date(b.time || 0);
+                }
+
+                if (sortOrder.value === 'asc') {
+                    return aVal > bVal ? 1 : -1;
+                } else {
+                    return aVal < bVal ? 1 : -1;
+                }
+            });
+        };
+
+        // 筛选变化
+        const handleFilter = ({ origin }) => {
+            filterOrigin.value = origin;
+            applyFilters();
+        };
+
+        // 排序变化
+        const handleSort = ({ field, order }) => {
+            sortField.value = field;
+            sortOrder.value = order;
+            applyFilters();
+        };
         const handlePageChange = (page) => {
             pagination.value.current = page;
             fetchPriceList(page);
@@ -173,10 +230,15 @@ const app = createApp({
             fetchNews();
             fetchHotCategories();
 
-            // 检查登录状态
-            const token = localStorage.getItem('token');
-            if (token) {
-                isLoggedIn.value = true;
+            // 检查登录状态（添加错误处理）
+            try {
+                const token = localStorage.getItem('token');
+                if (token) {
+                    isLoggedIn.value = true;
+                }
+            } catch (error) {
+                console.warn('localStorage访问受限，无法读取登录状态:', error);
+                // 可以在这里使用其他存储方式，如sessionStorage
             }
         });
 
@@ -184,7 +246,9 @@ const app = createApp({
             // 状态
             isLoggedIn,
             loading,
+            useSkeleton,
             priceList,
+            filteredPriceList,
             consultationNews,
             recommendItems,
             showTrendModal,
@@ -202,7 +266,10 @@ const app = createApp({
             closeTrendModal,
             handleLogin,
             handleRegister,
-            handleLogout
+            handleLogout,
+            handleFilter,
+            handleSort,
+            applyFilters
         };
     }
 });
