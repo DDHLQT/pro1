@@ -5,6 +5,8 @@ import com.example.price.entity.Product;
 import com.example.price.repository.ProductRepository;
 import com.example.price.service.ProductService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,7 @@ public class ProductServiceImpl implements ProductService {
     private final EntityMapper entityMapper;
 
     @Override
+    @CacheEvict(value = "products", allEntries = true)
     public ProductDTO createProduct(ProductDTO productDTO) {
         Product product = entityMapper.toProductEntity(productDTO);
         Product savedProduct = productRepository.save(product);
@@ -28,6 +31,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "products", key = "'id:' + #id")
     public Optional<ProductDTO> getProductById(Integer id) {
         return productRepository.findById(id)
                 .map(entityMapper::toProductDTO);
@@ -35,6 +39,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "products", key = "'productId:' + #productId")
     public Optional<ProductDTO> getProductByProductId(Integer productId) {
         return productRepository.findByProductId(productId)
                 .map(entityMapper::toProductDTO);
@@ -42,6 +47,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "products", key = "'all'")
     public List<ProductDTO> getAllProducts() {
         List<Product> products = productRepository.findAll();
         return entityMapper.toProductDTOList(products);
@@ -49,6 +55,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "products", key = "'name:' + #name")
     public List<ProductDTO> getProductsByName(String name) {
         List<Product> products = productRepository.findByName(name);
         return entityMapper.toProductDTOList(products);
@@ -56,12 +63,14 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "products", key = "'nameContains:' + #name")
     public List<ProductDTO> getProductsByNameContaining(String name) {
         List<Product> products = productRepository.findByNameContaining(name);
         return entityMapper.toProductDTOList(products);
     }
 
     @Override
+    @CacheEvict(value = "products", allEntries = true)
     public ProductDTO updateProduct(Integer id, ProductDTO productDTO) {
         Product existingProduct = productRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Product not found with id: " + id));
@@ -72,6 +81,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @CacheEvict(value = "products", allEntries = true)
     public boolean deleteProduct(Integer id) {
         if (productRepository.existsById(id)) {
             productRepository.deleteById(id);
@@ -82,6 +92,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "products", key = "'exists:' + #productId")
     public boolean existsByProductId(Integer productId) {
         return productRepository.existsByProductId(productId);
     }

@@ -2,6 +2,8 @@ package com.example.price.repository;
 
 import com.example.price.entity.Price;
 import com.example.price.entity.Product;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -70,4 +72,14 @@ public interface PriceRepository extends JpaRepository<Price, Integer> {
     @Query("SELECT AVG(p.price) FROM Price p WHERE p.product.productId = :productId AND p.marketName = :marketName")
     Double findAvgPrice(@Param("productId") Integer productId,
                         @Param("marketName") String marketName);
+
+    /**
+     * 分页获取所有价格记录
+     */
+    Page<Price> findAllByOrderByRecordDateDesc(Pageable pageable);
+
+    /**
+     * 获取价格记录总数
+     */
+    long count();
 }

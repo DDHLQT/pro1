@@ -1,10 +1,15 @@
 package com.example.price.controller;
 
 import com.example.price.dto.*;
+import com.example.price.entity.Price;
 import com.example.price.entity.Product;
+import com.example.price.repository.PriceRepository;
 import com.example.price.service.PriceService;
 import com.example.price.service.ProductService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,6 +26,7 @@ public class MarketController {
 
     private final PriceService priceService;
     private final ProductService productService;
+    private final PriceRepository priceRepository;
 
     /**
      * 获取行情列表（前端专用接口）
@@ -35,20 +41,22 @@ public class MarketController {
             @RequestParam(defaultValue = "desc") String sortOrder) {
 
         try {
-            // 获取所有价格记录
-            List<com.example.price.dto.PriceDTO> allPrices = priceService.getAllPrices();
+            // 使用分页查询
+            Pageable pageable = PageRequest.of(page - 1, pageSize);
+            Page<Price> pricePage = priceRepository.findAllByOrderByRecordDateDesc(pageable);
+            
+            // 获取总数
+            long total = priceRepository.count();
 
             // 转换为前端需要的格式
-            List<MarketPriceDTO> marketPrices = allPrices.stream()
-                    .skip((long) (page - 1) * pageSize)
-                    .limit(pageSize)
-                    .map(this::convertToMarketPriceDTO)
+            List<MarketPriceDTO> marketPrices = pricePage.getContent().stream()
+                    .map(this::convertPriceEntityToMarketPriceDTO)
                     .collect(Collectors.toList());
 
             // 构建返回数据
             Map<String, Object> data = new HashMap<>();
             data.put("list", marketPrices);
-            data.put("total", allPrices.size());
+            data.put("total", total);
             data.put("page", page);
             data.put("pageSize", pageSize);
 
@@ -189,6 +197,48 @@ public class MarketController {
             e.printStackTrace();
             return ApiResponse.error("搜索失败");
         }
+    }
+
+    /**
+     * 辅助方法：将Price实体转换为MarketPriceDTO
+     */
+    private MarketPriceDTO convertPriceEntityToMarketPriceDTO(Price price) {
+        MarketPriceDTO dto = new MarketPriceDTO();
+        dto.setId(price.getId() != null ? price.getId().longValue() : null);
+        
+        Product product = price.getProduct();
+        if (product != null) {
+            dto.setProduct(product.getName());
+            dto.setProductId(product.getProductId() != null ? product.getProductId().longValue() : null);
+        }
+        
+        dto.setOrigin(price.getMarketName());
+        dto.setPrice(price.getPrice() != null ? price.getPrice().doubleValue() : 0.0);
+        dto.setUnit("斤");
+
+        if (price.getRecordDate() != null) {
+            LocalDateTime dateTime = price.getRecordDate().atStartOfDay();
+            dto.setTime(dateTime.toString());
+        } else if (price.getCreatedAt() != null) {
+            LocalDateTime dateTime = price.getCreatedAt().atStartOfDay();
+            dto.setTime(dateTime.toString());
+        } else {
+            dto.setTime(LocalDateTime.now().toString());
+        }
+
+        double trend = Math.random() - 0.5;
+        if (trend > 0.1) {
+            dto.setTrend("rise");
+            dto.setTrendValue("+" + String.format("%.2f", trend * 10) + "%");
+        } else if (trend < -0.1) {
+            dto.setTrend("fall");
+            dto.setTrendValue(String.format("%.2f", trend * 10) + "%");
+        } else {
+            dto.setTrend("keep");
+            dto.setTrendValue("0%");
+        }
+
+        return dto;
     }
 
     /**
